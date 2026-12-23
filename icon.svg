@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#0b1220"/>
+  <rect x="8" y="8" width="112" height="112" rx="22" fill="none" stroke="#38bdf8" stroke-width="4" opacity="0.5"/>
+  <path d="M24 88 L48 64 L68 76 L102 38" fill="none" stroke="#22c55e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="102" cy="38" r="7" fill="#22c55e"/>
+  <text x="26" y="48" fill="#facc15" font-family="Arial, sans-serif" font-weight="900" font-size="28">BTC</text>
+</svg>
