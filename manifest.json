@@ -1,0 +1,17 @@
+{
+  "name": "Kịch Bản BTCUSDT Live",
+  "short_name": "BTC Kịch Bản",
+  "description": "Phân tích kịch bản BTCUSDT 3 khung độc lập M15 · H1 · H4 từ dữ liệu thật Binance",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#070d18",
+  "theme_color": "#070d18",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
