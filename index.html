@@ -480,6 +480,171 @@
         val: lo + lIdx * step,
       };
     }
+
+    // --- SMC Order Block (Unmitigated / Valid) + Swing Confluence Detector ---
+    function detectOrderBlocksAndSR(bars, atrArr, volMa20, vp, ma20, ema200, bbu, bbl) {
+      const n = bars.length;
+      const t = n - 1;
+      const close = bars[t].c;
+      const atrNow = Number.isFinite(atrArr[t]) && atrArr[t] > 0 ? atrArr[t] : close * 0.004;
+      const scanStart = Math.max(6, n - 130);
+
+      // 1. Fractal Swings (left=3, right=3)
+      const swingHighs = [];
+      const swingLows = [];
+      for (let i = scanStart; i <= t - 3; i++) {
+        let isH = true, isL = true;
+        for (let d = 1; d <= 3; d++) {
+          if (bars[i].h <= bars[i - d].h || bars[i].h <= bars[i + d].h) isH = false;
+          if (bars[i].l >= bars[i - d].l || bars[i].l >= bars[i + d].l) isL = false;
+        }
+        if (isH) swingHighs.push({ idx: i, price: bars[i].h });
+        if (isL) swingLows.push({ idx: i, price: bars[i].l });
+      }
+
+      const bearOBs = [];
+      const bullOBs = [];
+      const seenBear = new Set();
+      const seenBull = new Set();
+
+      for (let j = scanStart + 2; j <= t - 1; j++) {
+        const a = Number.isFinite(atrArr[j]) && atrArr[j] > 0 ? atrArr[j] : atrNow;
+        const vMa = Number.isFinite(volMa20[j]) && volMa20[j] > 0 ? volMa20[j] : bars[j].v;
+
+        // --- Bearish Displacement -> Bearish OB (Supply / Resistance) ---
+        const drop1 = bars[j].o - bars[j].c;
+        const drop2 = (j + 1 <= t) ? (bars[j].o - bars[j + 1].c) : drop1;
+        const fvgBear = (j + 1 <= t && j - 1 >= 0) ? (bars[j + 1].h < bars[j - 1].l) : false;
+        const prevSL = [...swingLows].reverse().find(s => s.idx < j);
+        const bosBear = prevSL ? (bars[j].c < prevSL.price || (j + 1 <= t && bars[j + 1].c < prevSL.price)) : false;
+        const strongBear = (drop1 >= a * 1.15) || (drop2 >= a * 1.55) || (fvgBear && drop1 > a * 0.65) || (bosBear && drop1 > a * 0.6);
+
+        if (strongBear) {
+          let k = -1;
+          for (let p = j - 1; p >= Math.max(scanStart - 2, j - 5); p--) {
+            if (bars[p].c > bars[p].o) { k = p; break; }
+          }
+          if (k === -1) k = j - 1;
+          if (k >= 0 && !seenBear.has(k)) {
+            seenBear.add(k);
+            let obHi = bars[k].h;
+            let obLo = Math.min(bars[k].o, bars[k].c);
+            if (obHi - obLo > a * 1.35) obLo = obHi - a * 1.35;
+            if (obHi - obLo < a * 0.22) obLo = obHi - a * 0.22;
+
+            // Check mitigation (strictly invalidated if any later closed candle closes above obHi)
+            let broken = false, tested = false;
+            for (let m = k + 2; m <= t; m++) {
+              if (bars[m].c > obHi) { broken = true; break; }
+              if (bars[m].h >= obLo) tested = true;
+            }
+            if (!broken && obHi > close * 1.0005 && (obLo - close) <= atrNow * 9.0) {
+              const distAtr = Math.max(0, (obLo - close) / atrNow);
+              const volBoost = bars[j].v > vMa * 1.15 ? 1.0 : 0;
+              const score = (bosBear ? 2.2 : 0) + (fvgBear ? 1.6 : 0) + volBoost + (tested ? 0 : 1.0) - distAtr * 0.55;
+              bearOBs.push({ idx: k, lo: obLo, hi: obHi, bos: bosBear, fvg: fvgBear, tested, score, distAtr });
+            }
+          }
+        }
+
+        // --- Bullish Displacement -> Bullish OB (Demand / Support) ---
+        const pump1 = bars[j].c - bars[j].o;
+        const pump2 = (j + 1 <= t) ? (bars[j + 1].c - bars[j].o) : pump1;
+        const fvgBull = (j + 1 <= t && j - 1 >= 0) ? (bars[j + 1].l > bars[j - 1].h) : false;
+        const prevSH = [...swingHighs].reverse().find(s => s.idx < j);
+        const bosBull = prevSH ? (bars[j].c > prevSH.price || (j + 1 <= t && bars[j + 1].c > prevSH.price)) : false;
+        const strongBull = (pump1 >= a * 1.15) || (pump2 >= a * 1.55) || (fvgBull && pump1 > a * 0.65) || (bosBull && pump1 > a * 0.6);
+
+        if (strongBull) {
+          let k = -1;
+          for (let p = j - 1; p >= Math.max(scanStart - 2, j - 5); p--) {
+            if (bars[p].c < bars[p].o) { k = p; break; }
+          }
+          if (k === -1) k = j - 1;
+          if (k >= 0 && !seenBull.has(k)) {
+            seenBull.add(k);
+            let obLo = bars[k].l;
+            let obHi = Math.max(bars[k].o, bars[k].c);
+            if (obHi - obLo > a * 1.35) obHi = obLo + a * 1.35;
+            if (obHi - obLo < a * 0.22) obHi = obLo + a * 0.22;
+
+            let broken = false, tested = false;
+            for (let m = k + 2; m <= t; m++) {
+              if (bars[m].c < obLo) { broken = true; break; }
+              if (bars[m].l <= obHi) tested = true;
+            }
+            if (!broken && obLo < close * 0.9995 && (close - obHi) <= atrNow * 9.0) {
+              const distAtr = Math.max(0, (close - obHi) / atrNow);
+              const volBoost = bars[j].v > vMa * 1.15 ? 1.0 : 0;
+              const score = (bosBull ? 2.2 : 0) + (fvgBull ? 1.6 : 0) + volBoost + (tested ? 0 : 1.0) - distAtr * 0.55;
+              bullOBs.push({ idx: k, lo: obLo, hi: obHi, bos: bosBull, fvg: fvgBull, tested, score, distAtr });
+            }
+          }
+        }
+      }
+
+      bearOBs.sort((a, b) => b.score - a.score);
+      bullOBs.sort((a, b) => b.score - a.score);
+
+      function buildZone(ob, side) {
+        const isRes = side === "res";
+        if (ob) {
+          const tags = [];
+          if (ob.bos) tags.push("BOS");
+          if (ob.fvg) tags.push("FVG");
+          if (!ob.tested) tags.push("Chưa lấp");
+          const conf = [];
+          const pad = atrNow * 0.5;
+          if (isRes && vp.vah >= ob.lo - pad && vp.vah <= ob.hi + pad) conf.push("VAH");
+          if (!isRes && vp.val >= ob.lo - pad && vp.val <= ob.hi + pad) conf.push("VAL");
+          if (ma20 >= ob.lo - pad && ma20 <= ob.hi + pad) conf.push("MA20");
+          if (Number.isFinite(ema200) && ema200 >= ob.lo - pad && ema200 <= ob.hi + pad) conf.push("EMA200");
+          const head = isRes ? "Bearish OB" : "Bullish OB";
+          const confStr = conf.length ? ` + ${conf.join("/")}` : "";
+          const tagStr = tags.length ? ` [${tags.join("·")}]` : "";
+          return {
+            lo: Number(ob.lo.toFixed(1)),
+            hi: Number(ob.hi.toFixed(1)),
+            mid: Number(((ob.lo + ob.hi) / 2).toFixed(1)),
+            isOB: true,
+            originIdx: ob.idx,
+            label: `${head}${confStr}${tagStr} (${fNum(ob.lo)}–${fNum(ob.hi)})`,
+            shortName: `${head}${confStr}`,
+          };
+        }
+        // Fallback: nearest unbroken Swing High/Low or Volume Profile VAH/VAL
+        if (isRes) {
+          const aboveSwings = swingHighs.filter(s => s.price > close * 1.001).sort((a, b) => a.price - b.price);
+          const anchor = aboveSwings.length ? aboveSwings[0].price : Math.max(vp.vah, bbu, close + atrNow * 1.2);
+          const lo = anchor - atrNow * 0.25;
+          const hi = anchor + atrNow * 0.25;
+          const src = aboveSwings.length ? "Swing High" : "VAH/BB";
+          return {
+            lo: Number(lo.toFixed(1)), hi: Number(hi.toFixed(1)), mid: Number(anchor.toFixed(1)),
+            isOB: false, originIdx: aboveSwings.length ? aboveSwings[0].idx : -1,
+            label: `Kháng cự ${src} (${fNum(lo)}–${fNum(hi)})`,
+            shortName: `Kháng cự ${src}`,
+          };
+        } else {
+          const belowSwings = swingLows.filter(s => s.price < close * 0.999).sort((a, b) => b.price - a.price);
+          const anchor = belowSwings.length ? belowSwings[0].price : Math.min(vp.val, bbl, close - atrNow * 1.2);
+          const lo = anchor - atrNow * 0.25;
+          const hi = anchor + atrNow * 0.25;
+          const src = belowSwings.length ? "Swing Low" : "VAL/BB";
+          return {
+            lo: Number(lo.toFixed(1)), hi: Number(hi.toFixed(1)), mid: Number(anchor.toFixed(1)),
+            isOB: false, originIdx: belowSwings.length ? belowSwings[0].idx : -1,
+            label: `Hỗ trợ ${src} (${fNum(lo)}–${fNum(hi)})`,
+            shortName: `Hỗ trợ ${src}`,
+          };
+        }
+      }
+
+      return {
+        res: buildZone(bearOBs[0] || null, "res"),
+        sup: buildZone(bullOBs[0] || null, "sup"),
+      };
+    }
     function zScoreLast(arr, win = 50) {
       const sub = arr.slice(-win).filter(Number.isFinite);
       if (sub.length < 10) return NaN;
@@ -603,6 +768,7 @@
       }
 
       const vp = volumeProfile(bars, tf === "15m" ? 64 : 48);
+      const obSR = detectOrderBlocksAndSR(bars, atrArr, volMa20, vp, ma20, ema200, bbu, bbl);
 
       // Core SELL / BUY checks (closed bar)
       const hi20 = Math.max(...hi.slice(Math.max(0, t - 20), t));
@@ -680,8 +846,9 @@
       ];
 
       const nShow = tf === "15m" ? 34 : 36;
+      const startShow = Math.max(0, n - nShow);
       const chartBars = [];
-      for (let i = Math.max(0, n - nShow); i < n; i++) {
+      for (let i = startShow; i < n; i++) {
         chartBars.push([
           fmtVnShort(bars[i].closeTs, tf === "15m"),
           Number(bars[i].o.toFixed(1)),
@@ -698,30 +865,38 @@
 
       const emp = lookupEmpirical5y(tf, bb, vr);
       const probs = probsFromEmpirical(emp, bb, macdH, spot3 / 100);
+      const mapVisIdx = (idx) => (idx >= 0 ? (idx - startShow) : -1);
 
       return {
         tf, close, livePrice, closeVn: fmtVnShort(bars[t].closeTs, false),
         ma20, bbu, bbl, ema200, bb, vr, rsi6, rsi14, macdH, atr, atrPct,
         delta, d10, spot3, spot10, premZ, glsZ, vp, emp, probs,
+        obSR: {
+          res: { ...obSR.res, visIdx: mapVisIdx(obSR.res.originIdx) },
+          sup: { ...obSR.sup, visIdx: mapVisIdx(obSR.sup.originIdx) },
+        },
         statusText, indicators, chartBars,
       };
     }
 
     function buildViewModel(m15, h1, h4, livePrice) {
-      const m15Up = Math.max(m15.bbu, h1.vp.vah, m15.close + Math.max(m15.atr * 1.1, 150));
-      const m15Dn = Math.min(m15.bbl, h1.ma20, m15.close - Math.max(m15.atr * 1.1, 150));
-      const m15SwLo = Math.min(m15.bbl, m15.close - 120);
-      const m15SwHi = Math.max(m15.bbu, m15.close + 120);
+      const m15Res = m15.obSR.res, m15Sup = m15.obSR.sup;
+      const m15Up = m15Res.mid, m15Dn = m15Sup.mid;
+      const m15SwLo = Math.max(m15Sup.hi, Math.min(m15.bbl, m15.close - m15.atr * 0.6));
+      const m15SwHi = Math.min(m15Res.lo, Math.max(m15.bbu, m15.close + m15.atr * 0.6));
+      const m15Sw = m15SwHi > m15SwLo ? [m15SwLo, m15SwHi] : [m15.close - m15.atr * 0.5, m15.close + m15.atr * 0.5];
 
-      const h1Up = Math.max(h4.vp.vah, h1.bbu, h1.close + 500);
-      const h1Dn = Math.min(h1.ma20, h1.vp.val, h1.close - 320);
-      const h1SwLo = Math.min(h1.ma20, h1.close - 250);
-      const h1SwHi = Math.max(h1.vp.vah, h1.close + 250);
+      const h1Res = h1.obSR.res, h1Sup = h1.obSR.sup;
+      const h1Up = h1Res.mid, h1Dn = h1Sup.mid;
+      const h1SwLo = Math.max(h1Sup.hi, Math.min(h1.ma20, h1.close - h1.atr * 0.6));
+      const h1SwHi = Math.min(h1Res.lo, Math.max(h1.vp.vah, h1.close + h1.atr * 0.6));
+      const h1Sw = h1SwHi > h1SwLo ? [h1SwLo, h1SwHi] : [h1.close - h1.atr * 0.6, h1.close + h1.atr * 0.6];
 
-      const h4Up = Math.max(h4.vp.vah, h4.bbu, h4.close + 700);
-      const h4Dn = Math.min(h4.ma20, h4.vp.val, h4.close - 700);
-      const h4SwLo = Math.min(h4.ma20 + 350, h4.close - 450);
-      const h4SwHi = Math.max(h4.vp.vah - 250, h4.close + 450);
+      const h4Res = h4.obSR.res, h4Sup = h4.obSR.sup;
+      const h4Up = h4Res.mid, h4Dn = h4Sup.mid;
+      const h4SwLo = Math.max(h4Sup.hi, Math.min(h4.ma20, h4.close - h4.atr * 0.6));
+      const h4SwHi = Math.min(h4Res.lo, Math.max(h4.vp.vah, h4.close + h4.atr * 0.6));
+      const h4Sw = h4SwHi > h4SwLo ? [h4SwLo, h4SwHi] : [h4.close - h4.atr * 0.7, h4.close + h4.atr * 0.7];
 
       const sections = [
         {
@@ -729,32 +904,32 @@
           status_text: m15.statusText, probs: m15.probs, bars: m15.chartBars, indicators: m15.indicators,
           scenario_subtitle: "",
           zones: {
-            res: [Math.min(m15.bbu, m15Up) - 30, m15Up + 40, `Kháng cự (${fNum(Math.min(m15.bbu, m15Up))}–${fNum(m15Up)})`],
-            sup: [m15Dn - 40, Math.max(m15.bbl, m15Dn) + 30, `Hỗ trợ (${fNum(m15Dn)}–${fNum(Math.max(m15.bbl, m15Dn))})`],
-            sw: [m15SwLo, m15SwHi], up_target: m15Up, dn_target: m15Dn,
+            res: [m15Res.lo, m15Res.hi, m15Res.label, m15Res.visIdx, m15Res.isOB],
+            sup: [m15Sup.lo, m15Sup.hi, m15Sup.label, m15Sup.visIdx, m15Sup.isOB],
+            sw: m15Sw, up_target: m15Up, dn_target: m15Dn,
           },
           scenarios: {
             buy: {
-              prob: `${m15.probs.buy}%`, target: `${fNum(m15.bbu)} → ${fNum(m15Up)}`, stat: "",
+              prob: `${m15.probs.buy}%`, target: `${fNum(m15Res.lo)} – ${fNum(m15Res.hi)} (${m15Res.shortName})`, stat: "",
               reasons: [
                 `Live hiện tại ${fNum(livePrice,1)} so với MA20 M15 (${fNum(m15.ma20)}).`,
                 `Cần đóng nến vượt dứt khoát ${fNum(m15.ma20)} kèm Volume > 1.0x.`,
-                `Mục tiêu hồi test BB trên (${fNum(m15.bbu)}) / ${fNum(m15Up)}.`,
+                `Vùng cản gần nhất: ${m15Res.shortName} (${fNum(m15Res.lo)}–${fNum(m15Res.hi)}).`,
               ],
             },
             sell: {
-              prob: `${m15.probs.sell}%`, target: `${fNum(m15.bbl)} → ${fNum(m15Dn)}`, stat: "",
+              prob: `${m15.probs.sell}%`, target: `${fNum(m15Sup.lo)} – ${fNum(m15Sup.hi)} (${m15Sup.shortName})`, stat: "",
               reasons: [
                 `Đóng cửa ${fNum(m15.close,1)}, %b = ${m15.bb.toFixed(2)} (MA20: ${fNum(m15.ma20)}).`,
                 `Delta 10n = ${fSign(m15.d10,1)} BTC · Volume ${m15.vr.toFixed(2)}x.`,
-                `Nếu mất hỗ trợ gần → trượt test ${fNum(m15.bbl)} → ${fNum(m15Dn)}.`,
+                `Hướng về test vùng cầu ${m15Sup.shortName} (${fNum(m15Sup.lo)}–${fNum(m15Sup.hi)}).`,
               ],
             },
             sideway: {
-              prob: `${m15.probs.sideway}%`, target: `${fNum(m15SwLo)} – ${fNum(m15SwHi)}`, stat: "",
+              prob: `${m15.probs.sideway}%`, target: `${fNum(m15Sw[0])} – ${fNum(m15Sw[1])}`, stat: "",
               reasons: [
                 `ATR% = ${m15.atrPct.toFixed(2)}% (${m15.atrPct < 1.2 ? "biên hẹp" : "biên mở rộng"}).`,
-                `Volume ${m15.vr.toFixed(2)}x MA20, giằng co quanh MA20 M15.`,
+                `Kẹp giữa ${m15Sup.shortName} bên dưới và ${m15Res.shortName} bên trên.`,
                 "Chờ nến đóng phá dứt khoát khỏi biên trước khi theo xu hướng.",
               ],
             },
@@ -765,36 +940,36 @@
           status_text: h1.statusText, probs: h1.probs, bars: h1.chartBars, indicators: h1.indicators,
           scenario_subtitle: h1.emp ? `Thống kê 5 năm · 24h · n = ${fNum(h1.emp.n)} ca` : "",
           zones: {
-            res: [h1Up - 160, h1Up + 200, `Kháng cự (${fNum(h1Up)})`],
-            sup: [h1Dn - 180, h1Dn + 120, `Hỗ trợ MA20 H1 (${fNum(h1.ma20)})`],
-            sw: [h1SwLo, h1SwHi], up_target: h1Up, dn_target: h1Dn,
+            res: [h1Res.lo, h1Res.hi, h1Res.label, h1Res.visIdx, h1Res.isOB],
+            sup: [h1Sup.lo, h1Sup.hi, h1Sup.label, h1Sup.visIdx, h1Sup.isOB],
+            sw: h1Sw, up_target: h1Up, dn_target: h1Dn,
           },
           scenarios: {
             buy: {
-              prob: `${h1.probs.buy}%`, target: `${fNum(h1.vp.vah)} → ${fNum(h1Up)}`,
+              prob: `${h1.probs.buy}%`, target: `${fNum(h1Res.lo)} – ${fNum(h1Res.hi)} (${h1Res.shortName})`,
               stat: h1.emp ? `5Y bứt ≥ +2% (24h): ${h1.emp.p_rally.toFixed(1)}% · Đóng tăng: ${h1.emp.p_close_up.toFixed(1)}%` : "",
               reasons: [
                 `Giá ${h1.close >= h1.ma20 ? "trên" : "dưới"} MA20 (${fNum(h1.ma20)}) & ${h1.close >= h1.ema200 ? "trên" : "dưới"} EMA200.`,
-                `Cần giữ vững ${fNum(h1.ma20)} và Spot ngừng bán ròng.`,
-                `Đóng H1 vượt ${fNum(h1.vp.vah)} mới mở đường lên ${fNum(h1Up)}.`,
+                `Cần giữ vững vùng ${h1Sup.shortName} (${fNum(h1Sup.lo)}–${fNum(h1Sup.hi)}) và Spot ngừng xả.`,
+                `Mục tiêu kiểm định lại ${h1Res.shortName} (${fNum(h1Res.lo)}–${fNum(h1Res.hi)}).`,
               ],
             },
             sell: {
-              prob: `${h1.probs.sell}%`, target: `Test ${fNum(h1.ma20)} (MA20 H1)`,
+              prob: `${h1.probs.sell}%`, target: `${fNum(h1Sup.lo)} – ${fNum(h1Sup.hi)} (${h1Sup.shortName})`,
               stat: h1.emp ? `5Y chạm MA20: ${h1.emp.p_touch_ma20.toFixed(1)}% · Trước +2%: ${h1.emp.p_ma20_before_up.toFixed(1)}%` : "",
               reasons: [
                 `Spot 3n = ${Number.isFinite(h1.spot3) ? fSign(h1.spot3,1,"%") : "N/A"} · Volume ${h1.vr.toFixed(2)}x.`,
                 `RSI6 = ${h1.rsi6.toFixed(1)}, MACD Hist = ${fSign(h1.macdH,1)}.`,
-                `Rủi ro rũ về test MA20 H1 (${fNum(h1.ma20)}), thủng → ${fNum(h1.ema200)}.`,
+                `Rủi ro rũ về test ${h1Sup.shortName} (${fNum(h1Sup.lo)}–${fNum(h1Sup.hi)}), thủng → ${fNum(h1.ema200)}.`,
               ],
             },
             sideway: {
-              prob: `${h1.probs.sideway}%`, target: `${fNum(h1SwLo)} – ${fNum(h1SwHi)}`,
+              prob: `${h1.probs.sideway}%`, target: `${fNum(h1Sw[0])} – ${fNum(h1Sw[1])}`,
               stat: h1.emp ? `5Y trung vị 24h: ${fSign(h1.emp.med_ret_pct,2,"%")}` : "",
               reasons: [
                 `Bollinger %b = ${h1.bb.toFixed(2)}, ATR% = ${h1.atrPct.toFixed(2)}%.`,
+                `Dao động tích lũy giữa ${h1Sup.shortName} và ${h1Res.shortName}.`,
                 "Lực mua/bán chưa tạo nến bứt phá dứt khoát.",
-                `Dễ tích lũy đi ngang quanh biên ${fNum(h1SwLo)} – ${fNum(h1SwHi)}.`,
               ],
             },
           },
@@ -804,36 +979,36 @@
           status_text: h4.statusText, probs: h4.probs, bars: h4.chartBars, indicators: h4.indicators,
           scenario_subtitle: h4.emp ? `Thống kê 5 năm · 48h · n = ${fNum(h4.emp.n)} ca` : "",
           zones: {
-            res: [h4Up - 180, h4Up + 320, `Kháng cự VAH H4 (${fNum(h4.vp.vah)}+)`],
-            sup: [h4.ma20 - 160, h4.ma20 + 420, `Hỗ trợ MA20 H4 (${fNum(h4.ma20)})`],
-            sw: [h4SwLo, h4SwHi], up_target: h4Up, dn_target: h4.ma20 + 180,
+            res: [h4Res.lo, h4Res.hi, h4Res.label, h4Res.visIdx, h4Res.isOB],
+            sup: [h4Sup.lo, h4Sup.hi, h4Sup.label, h4Sup.visIdx, h4Sup.isOB],
+            sw: h4Sw, up_target: h4Up, dn_target: h4Dn,
           },
           scenarios: {
             buy: {
-              prob: `${h4.probs.buy}%`, target: `${fNum(h4.vp.vah)} – ${fNum(h4Up)}`,
+              prob: `${h4.probs.buy}%`, target: `${fNum(h4Res.lo)} – ${fNum(h4Res.hi)} (${h4Res.shortName})`,
               stat: h4.emp ? `5Y giật ≥ +2% (48h): ${h4.emp.p_rally.toFixed(1)}% · Trước -2.5%: ${(100 - h4.emp.p_dip_before_rally).toFixed(1)}%` : "",
               reasons: [
                 `RSI6 = ${h4.rsi6.toFixed(1)}, MACD Hist = ${fSign(h4.macdH,1)}.`,
                 `Spot 3n = ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"} · Giá ${h4.close >= h4.ma20 ? "trên" : "dưới"} MA20 H4.`,
-                `Đề phòng kéo quét lên ${fNum(h4.vp.vah)}+ rồi rút râu tạo điểm đảo chiều.`,
+                `Đề phòng kéo test/quét vùng cung ${h4Res.shortName} (${fNum(h4Res.lo)}–${fNum(h4Res.hi)}).`,
               ],
             },
             sell: {
-              prob: `${h4.probs.sell}%`, target: `${fNum(h4.ma20)} – ${fNum(h4.ma20 + 450)}`,
+              prob: `${h4.probs.sell}%`, target: `${fNum(h4Sup.lo)} – ${fNum(h4Sup.hi)} (${h4Sup.shortName})`,
               stat: h4.emp ? `5Y đóng 48h giảm: ${h4.emp.p_close_down.toFixed(1)}% · Chỉnh ≥ -2.5%: ${h4.emp.p_dip.toFixed(1)}%` : "",
               reasons: [
                 `PremZ = ${fSign(h4.premZ,2)}, Fut Delta = ${fSign(h4.delta,1)} BTC.`,
                 `Volume = ${h4.vr.toFixed(2)}x MA20 · %b = ${h4.bb.toFixed(2)}.`,
-                `Áp lực rũ đòn bẩy có thể kéo về retest MA20 H4 (${fNum(h4.ma20)}).`,
+                `Áp lực xả có thể kéo về retest ${h4Sup.shortName} (${fNum(h4Sup.lo)}–${fNum(h4Sup.hi)}).`,
               ],
             },
             sideway: {
-              prob: `${h4.probs.sideway}%`, target: `${fNum(h4SwLo)} – ${fNum(h4SwHi)}`,
+              prob: `${h4.probs.sideway}%`, target: `${fNum(h4Sw[0])} – ${fNum(h4Sw[1])}`,
               stat: h4.emp ? `5Y trung vị 48h: ${fSign(h4.emp.med_ret_pct,2,"%")}` : "",
               reasons: [
                 `Giằng co giữa Spot 3n (${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}) và BB (%b = ${h4.bb.toFixed(2)}).`,
-                "Chưa có nến đóng H4 phá vỡ dứt khoát vùng cung/cầu lớn.",
-                "Dao động biên rộng chờ xác nhận dòng tiền mới.",
+                `Đi ngang giữa vùng cầu ${h4Sup.shortName} và cung ${h4Res.shortName}.`,
+                "Chờ nến đóng H4 phá vỡ dứt khoát vùng cung/cầu lớn.",
               ],
             },
           },
@@ -856,9 +1031,9 @@
         sections,
         summary: {
           rows: [
-            { tf: "M15", struct: `${m15.close < m15.ma20 ? "🔴 Dưới" : "🟢 Trên"} MA20 (${fNum(m15.ma20)}), %b ${m15.bb.toFixed(2)}`, flow: `Vol ${m15.vr.toFixed(2)}x, RSI6 ${m15.rsi6.toFixed(1)}, D10 ${fSign(m15.d10,0)}`, levels: `Đỡ ${fNum(m15.bbl)} / ${fNum(h1.ma20)} · Cản ${fNum(m15.ma20)} / ${fNum(h1.vp.vah)}` },
-            { tf: "H1", struct: `${h1.close >= h1.ma20 ? "🟡 Trên" : "🔴 Dưới"} MA20 (${fNum(h1.ma20)}), %b ${h1.bb.toFixed(2)}`, flow: `Vol ${h1.vr.toFixed(2)}x, RSI6 ${h1.rsi6.toFixed(1)}, Spot 3n ${Number.isFinite(h1.spot3) ? fSign(h1.spot3,1,"%") : "N/A"}`, levels: `Giữ ${fNum(h1.ma20)} · Thủng → ${fNum(h1.ema200)} · Cản ${fNum(h1.vp.vah)}` },
-            { tf: "H4", struct: `${h4.bb >= 0.85 ? "🟡 Căng đỉnh" : (h4.close >= h4.ma20 ? "🟢 Trên" : "🔴 Dưới")} MA20 (${fNum(h4.ma20)}), %b ${h4.bb.toFixed(2)}`, flow: `PremZ ${fSign(h4.premZ,2)}, Fut ${fSign(h4.delta,0)}, Spot 3n ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}`, levels: `Cản ${fNum(h4.vp.vah)}+ · Đỡ ${fNum(h4.ma20)} – ${fNum(h4.ma20 + 450)}` },
+            { tf: "M15", struct: `${m15.close < m15.ma20 ? "🔴 Dưới" : "🟢 Trên"} MA20 (${fNum(m15.ma20)}), %b ${m15.bb.toFixed(2)}`, flow: `Vol ${m15.vr.toFixed(2)}x, RSI6 ${m15.rsi6.toFixed(1)}, D10 ${fSign(m15.d10,0)}`, levels: `Đỡ ${fNum(m15Sup.lo)}–${fNum(m15Sup.hi)} · Cản ${fNum(m15Res.lo)}–${fNum(m15Res.hi)}` },
+            { tf: "H1", struct: `${h1.close >= h1.ma20 ? "🟡 Trên" : "🔴 Dưới"} MA20 (${fNum(h1.ma20)}), %b ${h1.bb.toFixed(2)}`, flow: `Vol ${h1.vr.toFixed(2)}x, RSI6 ${h1.rsi6.toFixed(1)}, Spot 3n ${Number.isFinite(h1.spot3) ? fSign(h1.spot3,1,"%") : "N/A"}`, levels: `Đỡ ${fNum(h1Sup.lo)}–${fNum(h1Sup.hi)} · Cản ${fNum(h1Res.lo)}–${fNum(h1Res.hi)}` },
+            { tf: "H4", struct: `${h4.bb >= 0.85 ? "🟡 Căng đỉnh" : (h4.close >= h4.ma20 ? "🟢 Trên" : "🔴 Dưới")} MA20 (${fNum(h4.ma20)}), %b ${h4.bb.toFixed(2)}`, flow: `PremZ ${fSign(h4.premZ,2)}, Fut ${fSign(h4.delta,0)}, Spot 3n ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}`, levels: `Cản ${fNum(h4Res.lo)}–${fNum(h4Res.hi)} · Đỡ ${fNum(h4Sup.lo)}–${fNum(h4Sup.hi)}` },
           ],
           consensus_title: consTitle,
           consensus_bullets: [
@@ -866,8 +1041,8 @@
             `H4: ${h4.bb >= 0.5 ? "Giữ nâng đỡ trên" : "Nằm dưới"} BB giữa (%b = ${h4.bb.toFixed(2)}), Spot H4 3n ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}, PremZ ${fSign(h4.premZ,2)}.`,
           ],
           direction_bullets: [
-            `Ngắn hạn (M15–H1): Quan sát phản ứng tại ${fNum(h1.ma20)} (MA20 H1) → sâu hơn ${fNum(h4.ma20)} – ${fNum(h4.ma20 + 450)} (MA20 H4)${h1Note}.`,
-            `H4: Đề phòng nhịp giật râu quét thanh khoản lên ${fNum(h4.vp.vah)} (VAH H4)${h4Note} khi PremZ = ${fSign(h4.premZ,2)}.`,
+            `Ngắn hạn (M15–H1): Quan sát phản ứng tại vùng cầu ${h1Sup.shortName} (${fNum(h1Sup.lo)}–${fNum(h1Sup.hi)}) / MA20 H1 (${fNum(h1.ma20)})${h1Note}.`,
+            `H4: Đề phòng nhịp kéo test/quét lên vùng cung ${h4Res.shortName} (${fNum(h4Res.lo)}–${fNum(h4Res.hi)})${h4Note} khi PremZ = ${fSign(h4.premZ,2)}.`,
           ],
         },
       };
@@ -1033,16 +1208,20 @@
       }
 
       const yR1 = yOf(z.res[1]), yR0 = yOf(z.res[0]);
-      ctx.fillStyle = "rgba(239,68,68,0.16)";
-      ctx.fillRect(padL, yR1, plotW, Math.max(yR0 - yR1, 4));
-      ctx.strokeStyle = "rgba(239,68,68,0.55)"; ctx.setLineDash([4, 3]);
-      ctx.beginPath(); ctx.moveTo(padL, yR1); ctx.lineTo(padL + plotW, yR1); ctx.stroke();
+      const rStartX = (typeof z.res[3] === "number" && z.res[3] >= 0 && z.res[3] < n) ? (xOf(z.res[3]) - colW * 0.45) : padL;
+      const rWidth = (padL + plotW) - rStartX;
+      ctx.fillStyle = z.res[4] ? "rgba(239,68,68,0.20)" : "rgba(239,68,68,0.14)";
+      ctx.fillRect(rStartX, yR1, rWidth, Math.max(yR0 - yR1, 5));
+      ctx.strokeStyle = "rgba(239,68,68,0.75)"; ctx.lineWidth = z.res[4] ? 1.2 : 0.9; ctx.setLineDash(z.res[4] ? [] : [4, 3]);
+      ctx.strokeRect(rStartX, yR1, rWidth, Math.max(yR0 - yR1, 5));
 
       const yS1 = yOf(z.sup[1]), yS0 = yOf(z.sup[0]);
-      ctx.fillStyle = "rgba(34,197,94,0.16)";
-      ctx.fillRect(padL, yS1, plotW, Math.max(yS0 - yS1, 4));
-      ctx.strokeStyle = "rgba(34,197,94,0.55)";
-      ctx.beginPath(); ctx.moveTo(padL, yS0); ctx.lineTo(padL + plotW, yS0); ctx.stroke();
+      const sStartX = (typeof z.sup[3] === "number" && z.sup[3] >= 0 && z.sup[3] < n) ? (xOf(z.sup[3]) - colW * 0.45) : padL;
+      const sWidth = (padL + plotW) - sStartX;
+      ctx.fillStyle = z.sup[4] ? "rgba(34,197,94,0.20)" : "rgba(34,197,94,0.14)";
+      ctx.fillRect(sStartX, yS1, sWidth, Math.max(yS0 - yS1, 5));
+      ctx.strokeStyle = "rgba(34,197,94,0.75)"; ctx.lineWidth = z.sup[4] ? 1.2 : 0.9; ctx.setLineDash(z.sup[4] ? [] : [4, 3]);
+      ctx.strokeRect(sStartX, yS1, sWidth, Math.max(yS0 - yS1, 5));
 
       const ySw1 = yOf(z.sw[1]), ySw0 = yOf(z.sw[0]);
       ctx.fillStyle = "rgba(245,158,11,0.10)";
@@ -1051,8 +1230,8 @@
 
       ctx.font = "bold " + (compact ? "9.5px" : "10.5px") + " sans-serif";
       ctx.textAlign = "left";
-      ctx.fillStyle = "#fca5a5"; ctx.fillText(z.res[2], padL + 4, Math.max(pTop + 11, yR1 - 3));
-      ctx.fillStyle = "#86efac"; ctx.fillText(z.sup[2], padL + 4, Math.min(pTop + pH - 4, yS0 + 11));
+      ctx.fillStyle = "#fca5a5"; ctx.fillText((z.res[4] && z.res[3] < 0 ? "◀ " : "") + z.res[2], padL + 4, Math.max(pTop + 11, yR1 - 3));
+      ctx.fillStyle = "#86efac"; ctx.fillText((z.sup[4] && z.sup[3] < 0 ? "◀ " : "") + z.sup[2], padL + 4, Math.min(pTop + pH - 4, yS0 + 11));
 
       ctx.strokeStyle = "rgba(56,189,248,0.55)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
       ctx.beginPath(); bars.forEach((b, i) => i ? ctx.lineTo(xOf(i), yOf(b[6])) : ctx.moveTo(xOf(i), yOf(b[6]))); ctx.stroke();
