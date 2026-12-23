@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="BTC Kịch Bản" />
+  <meta name="theme-color" content="#070d18" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>Kịch Bản BTCUSDT — Live 24/7</title>
+  <style>
+    :root {
+      --bg: #070d18;
+      --card: #0f172a;
+      --card2: #111c32;
+      --border: #1e293b;
+      --fg: #f1f5f9;
+      --muted: #94a3b8;
+      --up: #22c55e;
+      --dn: #ef4444;
+      --warn: #f59e0b;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+    }
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 8px 10px 40px;
+    }
+    .sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(7, 13, 24, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 10px;
+      margin: 0 -10px 10px;
+    }
+    .top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .top-meta {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.38;
+    }
+    .top-meta strong { color: #fff; }
+    .top-meta code {
+      background: #172338;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11px;
+    }
+    .live-pill {
+      color: #4ade80;
+      font-weight: 700;
+      font-family: ui-monospace, Consolas, monospace;
+    }
+    .btn-refresh {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-refresh:active { transform: scale(0.97); }
+    .btn-refresh.loading { opacity: 0.6; pointer-events: none; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-top: 7px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex: 0 0 auto;
+      background: var(--card);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: #0284c7;
+      color: #ffffff;
+      border-color: #0284c7;
+    }
+    .sec {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sec-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+    .sec-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 400;
+    }
+    .status-bar {
+      font-size: 12.2px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--card2);
+      border: 1px solid var(--border);
+      margin: 8px 0 10px;
+    }
+    .chart-box {
+      position: relative;
+      width: 100%;
+      border-radius: 9px;
+      overflow: hidden;
+      border: 1px solid #253854;
+      background: #070d18;
+      touch-action: pan-y;
+    }
+    canvas.tf-cv {
+      display: block;
+      width: 100%;
+      height: 390px;
+    }
+    @media (min-width: 680px) {
+      canvas.tf-cv { height: 460px; }
+    }
+    .cv-tip {
+      position: absolute;
+      top: 6px;
+      left: 8px;
+      background: rgba(11, 19, 32, 0.92);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 10.5px;
+      color: #e2e8f0;
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+    }
+    h3 {
+      font-size: 13px;
+      margin: 10px 0 6px;
+      color: #e2e8f0;
+    }
+    .tbl-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      min-width: 490px;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #0b1322;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    tr:last-child td { border-bottom: none; }
+    .mono {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.2px;
+      color: #cbd5e1;
+    }
+    .t-up { color: #4ade80; font-weight: 700; }
+    .t-dn { color: #f87171; font-weight: 700; }
+    .t-nt { color: #94a3b8; }
+
+    .sc-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 680px) {
+      .sc-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    .sc-card {
+      border-radius: 10px;
+      padding: 10px;
+      background: #0b1322;
+      border: 1px solid var(--border);
+    }
+    .sc-card.buy { border-color: rgba(34, 197, 94, 0.45); }
+    .sc-card.sell { border-color: rgba(239, 68, 68, 0.45); }
+    .sc-card.sw { border-color: rgba(245, 158, 11, 0.45); }
+    .sc-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+    .sc-name { font-weight: 700; font-size: 12.8px; }
+    .sc-prob {
+      font-family: ui-monospace, Consolas, monospace;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .sc-card.buy .sc-prob { background: rgba(34,197,94,0.18); color: #4ade80; }
+    .sc-card.sell .sc-prob { background: rgba(239,68,68,0.18); color: #f87171; }
+    .sc-card.sw .sc-prob { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .sc-target {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 11.5px;
+      color: #e2e8f0;
+      margin-bottom: 3px;
+    }
+    .sc-stat {
+      font-size: 11px;
+      font-style: italic;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .sc-ul {
+      margin: 6px 0 0;
+      padding: 6px 0 0;
+      border-top: 1px solid var(--border);
+      list-style: none;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .sc-ul li { margin-bottom: 4px; }
+    .sc-ul li:last-child { margin-bottom: 0; }
+
+    .sum-box {
+      margin-top: 10px;
+      padding: 11px;
+      border-radius: 10px;
+      background: #0b1322;
+      border: 1px solid var(--border);
+    }
+    .sum-box ul {
+      margin: 4px 0 8px 16px;
+      padding: 0;
+      color: #cbd5e1;
+      font-size: 12.5px;
+    }
+    .sum-box li { margin-bottom: 4px; }
+    .note-box {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.08);
+      border-left: 3.5px solid #38bdf8;
+      font-size: 11.8px;
+      color: #bae6fd;
+    }
+    .err-banner {
+      padding: 10px;
+      border-radius: 8px;
+      background: rgba(239,68,68,0.14);
+      border: 1px solid rgba(239,68,68,0.4);
+      color: #fecaca;
+      margin-bottom: 10px;
+      font-size: 12px;
+      display: none;
+    }
+    .loader {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="sticky-top">
+      <div class="top-row">
+        <div class="top-meta" id="top-meta"><strong>BTCUSDT</strong> · Đang kết nối dữ liệu thật Binance...</div>
+        <button class="btn-refresh" id="btn-refresh" onclick="loadLive()">🔄 Làm mới</button>
+      </div>
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-f="all">Tất cả</button>
+        <button class="tab" data-f="m15">M15</button>
+        <button class="tab" data-f="h1">H1</button>
+        <button class="tab" data-f="h4">H4</button>
+        <button class="tab" data-f="sum">Tổng hợp</button>
+      </div>
+    </div>
+
+    <div class="err-banner" id="err-banner"></div>
+    <div id="app-root"><div class="loader">⏳ Đang tải nến Binance Futures &amp; Spot (M15 · H1 · H4)...</div></div>
+  </div>
+
+  <script>
+    const FAPI = "https://fapi.binance.com";
+    const SAPI = "https://api.binance.com";
+    let EMP_STATS = null;
+    let DATA = null;
+    let ACTIVE_FILTER = "all";
+
+    function esc(s) {
+      return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+    function fNum(v, dec = 0) {
+      if (!Number.isFinite(v)) return "N/A";
+      return v.toLocaleString("en-US", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    }
+    function fSign(v, dec = 1, suf = "") {
+      if (!Number.isFinite(v)) return "N/A";
+      return (v >= 0 ? "+" : "") + v.toFixed(dec) + suf;
+    }
+    function fmtVnShort(ms, onlyTime = false) {
+      const d = new Date(ms + 7 * 3600 * 1000);
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mi = String(d.getUTCMinutes()).padStart(2, "0");
+      return onlyTime ? `${hh}:${mi}` : `${dd}/${mm} ${hh}:${mi}`;
+    }
+    function fmtVnNow() {
+      const d = new Date(Date.now() + 7 * 3600 * 1000);
+      const dd = String(d.getUTCDate()).padStart(2, "0");
+      const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+      const yy = d.getUTCFullYear();
+      const hh = String(d.getUTCHours()).padStart(2, "0");
+      const mi = String(d.getUTCMinutes()).padStart(2, "0");
+      const ss = String(d.getUTCSeconds()).padStart(2, "0");
+      return `${dd}/${mm}/${yy} ${hh}:${mi}:${ss} GMT+7`;
+    }
+
+    async function fetchJson(url, fallbackUrl = null) {
+      try {
+        const r = await fetch(url);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return await r.json();
+      } catch (e) {
+        if (fallbackUrl) {
+          const r2 = await fetch(fallbackUrl);
+          if (!r2.ok) throw new Error(`HTTP ${r2.status}`);
+          return await r2.json();
+        }
+        throw e;
+      }
+    }
+
+    // --- Technical Indicator Calculations (Strictly on CLOSED candles) ---
+    function sma(arr, period) {
+      const out = new Array(arr.length).fill(NaN);
+      let s = 0;
+      for (let i = 0; i < arr.length; i++) {
+        s += arr[i];
+        if (i >= period) s -= arr[i - period];
+        if (i >= period - 1) out[i] = s / period;
+      }
+      return out;
+    }
+    function stdPop(arr, period, meanArr) {
+      const out = new Array(arr.length).fill(NaN);
+      for (let i = period - 1; i < arr.length; i++) {
+        const m = meanArr[i];
+        let v = 0;
+        for (let j = i - period + 1; j <= i; j++) {
+          const d = arr[j] - m;
+          v += d * d;
+        }
+        out[i] = Math.sqrt(v / period);
+      }
+      return out;
+    }
+    function ema(arr, span) {
+      const out = new Array(arr.length).fill(NaN);
+      const k = 2 / (span + 1);
+      for (let i = 0; i < arr.length; i++) {
+        out[i] = i === 0 ? arr[i] : arr[i] * k + out[i - 1] * (1 - k);
+      }
+      return out;
+    }
+    function rsiWilder(close, period) {
+      const out = new Array(close.length).fill(50);
+      let avgG = 0, avgL = 0;
+      for (let i = 1; i < close.length; i++) {
+        const diff = close[i] - close[i - 1];
+        const g = diff > 0 ? diff : 0;
+        const l = diff < 0 ? -diff : 0;
+        if (i <= period) {
+          avgG += g / period;
+          avgL += l / period;
+          if (i === period) out[i] = avgL === 0 ? 100 : 100 - 100 / (1 + avgG / avgL);
+        } else {
+          avgG = (avgG * (period - 1) + g) / period;
+          avgL = (avgL * (period - 1) + l) / period;
+          out[i] = avgL === 0 ? 100 : 100 - 100 / (1 + avgG / avgL);
+        }
+      }
+      return out;
+    }
+    function atr14(high, low, close) {
+      const tr = high.map((h, i) => i === 0 ? (h - low[i]) : Math.max(h - low[i], Math.abs(h - close[i - 1]), Math.abs(low[i] - close[i - 1])));
+      const out = new Array(close.length).fill(NaN);
+      let s = 0;
+      for (let i = 0; i < tr.length; i++) {
+        if (i < 14) {
+          s += tr[i];
+          if (i === 13) out[i] = s / 14;
+        } else {
+          out[i] = (out[i - 1] * 13 + tr[i]) / 14;
+        }
+      }
+      return out;
+    }
+    function volumeProfile(bars, lookback = 48) {
+      const sub = bars.slice(-lookback);
+      let lo = Infinity, hi = -Infinity;
+      for (const b of sub) { if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
+      if (!(hi > lo)) return { poc: sub[sub.length - 1].c, vah: hi, val: lo };
+      const bins = 24;
+      const step = (hi - lo) / bins;
+      const vols = new Array(bins).fill(0);
+      for (const b of sub) {
+        const tp = (b.h + b.l + b.c) / 3;
+        const idx = Math.max(0, Math.min(bins - 1, Math.floor((tp - lo) / step)));
+        vols[idx] += b.v;
+      }
+      let pocIdx = 0, totalV = 0;
+      for (let i = 0; i < bins; i++) { totalV += vols[i]; if (vols[i] > vols[pocIdx]) pocIdx = i; }
+      let acc = vols[pocIdx], lIdx = pocIdx, rIdx = pocIdx;
+      while (acc < totalV * 0.70 && (lIdx > 0 || rIdx < bins - 1)) {
+        const lv = lIdx > 0 ? vols[lIdx - 1] : -1;
+        const rv = rIdx < bins - 1 ? vols[rIdx + 1] : -1;
+        if (rv >= lv) { rIdx++; acc += vols[rIdx]; } else { lIdx--; acc += vols[lIdx]; }
+      }
+      return {
+        poc: lo + (pocIdx + 0.5) * step,
+        vah: lo + (rIdx + 1) * step,
+        val: lo + lIdx * step,
+      };
+    }
+    function zScoreLast(arr, win = 50) {
+      const sub = arr.slice(-win).filter(Number.isFinite);
+      if (sub.length < 10) return NaN;
+      const m = sub.reduce((a, b) => a + b, 0) / sub.length;
+      const v = sub.reduce((a, b) => a + (b - m) * (b - m), 0) / sub.length;
+      const sd = Math.sqrt(v);
+      return sd > 1e-12 ? (sub[sub.length - 1] - m) / sd : 0;
+    }
+
+    function lookupEmpirical5y(tf, bb, vr) {
+      if (!EMP_STATS) return null;
+      const sec = EMP_STATS[tf === "1h" ? "h1_24h" : (tf === "4h" ? "h4_48h" : "")];
+      if (!sec || !sec.buckets) return null;
+      const bbB = bb < 0.20 ? "low_lt_0.20" : (bb < 0.50 ? "mid_low_0.20_0.50" : (bb < 0.80 ? "mid_high_0.50_0.80" : "high_ge_0.80"));
+      const vB = vr < 0.80 ? "dry_lt_0.8x" : (vr <= 1.30 ? "normal_0.8_1.3x" : "high_gt_1.3x");
+      return sec.buckets[`${bbB}|${vB}`] || sec.buckets[`${bbB}|ALL`] || null;
+    }
+
+    function probsFromEmpirical(emp, bb, macdH, spot3) {
+      if (emp && Number.isFinite(emp.p_rally) && Number.isFinite(emp.p_dip)) {
+        let up = Math.max(12, Math.min(62, emp.p_rally * 0.62));
+        let dn = Math.max(12, Math.min(62, emp.p_dip * 0.62));
+        if (up + dn > 80) { const s = 80 / (up + dn); up *= s; dn *= s; }
+        const buy = Math.round(up), sell = Math.round(dn), sideway = Math.max(10, 100 - buy - sell);
+        return { buy, sell, sideway };
+      }
+      // M15 directional tilt bounded conservatively around neutral
+      const bias = (bb > 0.55 ? 3 : (bb < 0.45 ? -3 : 0)) + (macdH > 0 ? 2 : -2) + (Number.isFinite(spot3) ? (spot3 > 0.02 ? 2 : (spot3 < -0.02 ? -2 : 0)) : 0);
+      const buy = Math.max(20, Math.min(45, 31 + bias));
+      const sell = Math.max(20, Math.min(45, 30 - bias));
+      return { buy, sell, sideway: Math.max(15, 100 - buy - sell) };
+    }
+
+    function parseKlines(raw) {
+      const now = Date.now();
+      const rows = raw.map(k => ({
+        openTs: Number(k[0]),
+        closeTs: Number(k[6]) + 1,
+        o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), c: Number(k[4]),
+        v: Number(k[5]),
+        tbv: Number(k[9]),
+        delta: 2 * Number(k[9]) - Number(k[5]),
+      }));
+      // Drop still-open forming candle
+      if (rows.length > 2 && rows[rows.length - 1].closeTs > now + 2000) {
+        rows.pop();
+      }
+      return rows;
+    }
+
+    async function fetchTfBundle(tf) {
+      const [futK, spotK, oiK, premK, glsK] = await Promise.all([
+        fetchJson(`${FAPI}/fapi/v1/klines?symbol=BTCUSDT&interval=${tf}&limit=260`),
+        fetchJson(`${SAPI}/api/v3/klines?symbol=BTCUSDT&interval=${tf}&limit=60`, `https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${tf}&limit=60`).catch(() => null),
+        fetchJson(`${FAPI}/futures/data/openInterestHist?symbol=BTCUSDT&period=${tf}&limit=30`).catch(() => null),
+        fetchJson(`${FAPI}/fapi/v1/premiumIndexKlines?symbol=BTCUSDT&interval=${tf}&limit=60`).catch(() => null),
+        fetchJson(`${FAPI}/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=${tf}&limit=60`).catch(() => null),
+      ]);
+      return { tf, futK, spotK, oiK, premK, glsK };
+    }
+
+    function analyzeTf(bundle, livePrice, fundingPct) {
+      const tf = bundle.tf;
+      const bars = parseKlines(bundle.futK);
+      const n = bars.length;
+      const t = n - 1;
+      const cl = bars.map(b => b.c), hi = bars.map(b => b.h), lo = bars.map(b => b.l), vol = bars.map(b => b.v);
+
+      const mid = sma(cl, 20);
+      const sd = stdPop(cl, 20, mid);
+      const upper = mid.map((m, i) => m + 2 * sd[i]);
+      const lower = mid.map((m, i) => m - 2 * sd[i]);
+      const ema200Arr = ema(cl, 200);
+      const volMa20 = sma(vol, 20);
+      const rsi6Arr = rsiWilder(cl, 6);
+      const rsi14Arr = rsiWilder(cl, 14);
+      const ema12 = ema(cl, 12), ema26 = ema(cl, 26);
+      const macdLine = ema12.map((v, i) => v - ema26[i]);
+      const macdSig = ema(macdLine, 9);
+      const macdHist = macdLine.map((v, i) => v - macdSig[i]);
+      const atrArr = atr14(hi, lo, cl);
+
+      const close = cl[t], ma20 = mid[t], bbu = upper[t], bbl = lower[t], ema200 = ema200Arr[t];
+      const bb = (bbu > bbl) ? (close - bbl) / (bbu - bbl) : 0.5;
+      const vr = volMa20[t] > 0 ? vol[t] / volMa20[t] : 1.0;
+      const rsi6 = rsi6Arr[t], rsi14 = rsi14Arr[t];
+      const rsi6Max = Math.max(...rsi6Arr.slice(Math.max(0, t - 19), t + 1));
+      const macdH = macdHist[t], macdHPrev = macdHist[t - 1] ?? macdH;
+      const atr = atrArr[t], atrPct = (atr / close) * 100;
+
+      const delta = bars[t].delta;
+      const d10 = bars.slice(Math.max(0, t - 9), t + 1).reduce((a, b) => a + b.delta, 0);
+      const last3 = bars.slice(Math.max(0, t - 2), t + 1);
+      const cvd3 = (last3.reduce((a, b) => a + b.delta, 0) / Math.max(last3.reduce((a, b) => a + b.v, 0), 1e-9)) * 100;
+
+      let spot3 = NaN, spot10 = NaN;
+      if (bundle.spotK && bundle.spotK.length >= 12) {
+        const sbars = parseKlines(bundle.spotK);
+        const s3 = sbars.slice(-3);
+        const s10 = sbars.slice(-10);
+        spot3 = (s3.reduce((a, b) => a + b.delta, 0) / Math.max(s3.reduce((a, b) => a + b.v, 0), 1e-9)) * 100;
+        spot10 = s10.reduce((a, b) => a + b.delta, 0);
+      }
+
+      let oiVal = NaN, oi1 = NaN, oi3 = NaN;
+      if (bundle.oiK && bundle.oiK.length >= 5) {
+        const ois = bundle.oiK.map(x => Number(x.sumOpenInterest));
+        const L = ois.length - 1;
+        oiVal = ois[L];
+        oi1 = ois[L - 1] > 0 ? ((ois[L] - ois[L - 1]) / ois[L - 1]) * 100 : NaN;
+        oi3 = ois[L - 3] > 0 ? ((ois[L] - ois[L - 3]) / ois[L - 3]) * 100 : NaN;
+      }
+
+      let premZ = NaN;
+      if (bundle.premK && bundle.premK.length >= 20) {
+        premZ = zScoreLast(bundle.premK.map(x => Number(x[4])), 50);
+      }
+      let glsZ = NaN;
+      if (bundle.glsK && bundle.glsK.length >= 20) {
+        glsZ = zScoreLast(bundle.glsK.map(x => Number(x.longShortRatio)), 50);
+      }
+
+      const vp = volumeProfile(bars, tf === "15m" ? 64 : 48);
+
+      // Core SELL / BUY checks (closed bar)
+      const hi20 = Math.max(...hi.slice(Math.max(0, t - 20), t));
+      const lo20 = Math.min(...lo.slice(Math.max(0, t - 20), t));
+      const sweepTop = hi[t] > hi20 && close < hi20;
+      const sweepBot = lo[t] < lo20 && close > lo20;
+      const atrOk = atrPct >= 1.2;
+      const s05 = sweepTop && Number.isFinite(premZ) && premZ >= 1.0;
+      const s06 = sweepTop && delta < 0 && atrOk;
+      const s10 = rsi6Max >= 70 && rsi6 < rsi6Max - 12 && macdH < 0;
+      const m1Pts = (sweepBot ? 1 : 0) + (rsi6 < 35 ? 1 : 0) + (macdH > macdHPrev ? 1 : 0) + (delta > 0 ? 1 : 0) + (vr >= 1.0 ? 1 : 0) + (close >= ema200 ? 1 : 0);
+      const sellTrig = [];
+      if (s05) sellTrig.push("SELL05");
+      if (s06) sellTrig.push("SELL06");
+      if (s10) sellTrig.push("[TEST] SELL10");
+      const sellNear = [];
+      if (!s05 && (sweepTop || (Number.isFinite(premZ) && premZ >= 1.0))) sellNear.push("SELL05");
+      if (!s06 && ((sweepTop ? 1 : 0) + (delta < 0 ? 1 : 0) + (atrOk ? 1 : 0) >= 2)) sellNear.push("SELL06");
+      const buy09 = tf === "4h" && close > ma20 && macdH > 0 && macdH > macdHPrev;
+
+      let statusText = "🟡 CHỜ XÁC NHẬN · Dao động trong biên";
+      if (s05 || s06) statusText = `🔴 SELL ƯU TIÊN (${sellTrig.join(", ")})`;
+      else if (m1Pts >= 5) statusText = `🟢 BUY M1 ĐẠT (${m1Pts}/6)`;
+      else if (s10 && bb < 0.5) statusText = "🟡 CHỜ XÁC NHẬN · 🔴 SELL thận trọng (chưa có bộ ưu tiên)";
+      else if (s10) statusText = "🔴 SELL thận trọng / thử nghiệm · 🟡 Chờ test hỗ trợ";
+      else if (buy09) statusText = "🟡 CHỜ XÁC NHẬN (WATCH) · 🟢 BUY09 CONFIRM";
+      else if (bb >= 0.85) statusText = "🟡 CĂNG ĐỈNH BB TRÊN · Chờ xác nhận";
+      else if (bb <= 0.15) statusText = "🟡 ÉP ĐÁY BB DƯỚI · Chờ xác nhận hồi";
+
+      // 9 indicator rows with green (up) / red (dn) reading
+      const structNotes = [
+        close >= ma20 ? [`Trên MA20 (${fNum(ma20)})`, "up"] : [`Dưới MA20 (${fNum(ma20)})`, "dn"],
+        close >= ema200 ? [`Trên EMA200 (${fNum(ema200)})`, "up"] : [`Dưới EMA200 (${fNum(ema200)})`, "dn"],
+      ];
+      const bbNote = bb >= 0.85 ? [["Bám sát BB trên (dễ quá căng)", "dn"]]
+        : (bb <= 0.15 ? [["Ép sát BB dưới (quá bán ngắn hạn)", "up"]]
+        : (bb >= 0.5 ? [["Còn nằm trên BB giữa", "up"]] : [["Dưới BB giữa", "dn"]]));
+      const volNote = vr < 0.5 ? [["Rất cạn lực", "dn"]]
+        : (vr < 0.8 ? [["Volume cạn dần", "dn"]]
+        : (vr > 1.3 ? [["Volume bùng nổ", close >= bars[t].o ? "up" : "dn"]] : [["Volume trung bình", "nt"]]));
+      const macdArrow = macdH > macdHPrev ? "↑" : "↓";
+      const momNote = (rsi6 < 45 && macdH < 0) ? [["Động lượng nghiêng giảm", "dn"]]
+        : ((rsi6 > 55 && macdH > 0) ? [["Xung lực tăng còn dư địa", "up"]]
+        : ((rsi6Max >= 75 && rsi6 < rsi6Max - 15 && macdH < 0) ? [["RSI6 quay đầu mạnh, MACD giảm", "dn"]]
+        : (macdH < 0 ? [["MACD âm, động lượng yếu", "dn"]] : [["Động lượng giằng co", "nt"]])));
+      const cvdNotes = [];
+      if (d10 < 0 && Number.isFinite(spot3) && spot3 < -2) cvdNotes.push(["Dòng tiền Fut & Spot cùng âm", "dn"]);
+      else if (d10 > 0 && Number.isFinite(spot3) && spot3 > 2) cvdNotes.push(["Dòng tiền Fut & Spot cùng dương", "up"]);
+      else {
+        if (delta < 0) cvdNotes.push(["Fut nến gần nhất bán", "dn"]);
+        else if (delta > 0) cvdNotes.push(["Fut nến gần nhất mua", "up"]);
+        if (Number.isFinite(spot3)) {
+          if (spot3 > 2) cvdNotes.push(["Spot 3n vẫn đỡ", "up"]);
+          else if (spot3 < -2) cvdNotes.push(["Spot 3n bán ròng", "dn"]);
+        }
+      }
+      if (!cvdNotes.length) cvdNotes.push(["Dòng tiền cân bằng", "nt"]);
+
+      const oiNote = (Number.isFinite(oi3) && oi3 > 1.0) ? [["Đòn bẩy mở thêm nhanh", "nt"]]
+        : ((Number.isFinite(oi3) && oi3 < -1.0) ? [["Đòn bẩy đang xả bớt", "nt"]] : [["Tăng nhẹ / Đi ngang", "nt"]]);
+      const levNote = (Number.isFinite(premZ) && premZ >= 1.5) ? [["PremZ nóng (hưng phấn Long)", "dn"]]
+        : ((Number.isFinite(premZ) && premZ <= -1.5) ? [["PremZ chiết khấu (áp lực Short)", "up"]] : [["Cân bằng / Trung tính", "nt"]]);
+      const botNote = buy09 ? [["BUY: BUY09 CONFIRM", "up"], [`M1 ${m1Pts}/6`, "nt"]] : [[`BUY: 0/12 (M1 ${m1Pts}/6)`, "nt"]];
+
+      const indicators = [
+        { name: "Giá & Cấu trúc", val: `Đóng ${fNum(close,1)} · Live ${fNum(livePrice,1)}`, notes: structNotes },
+        { name: "Bollinger %b", val: `${bb.toFixed(2)} · Biên ${fNum(bbl)} – ${fNum(bbu)}`, notes: bbNote },
+        { name: "Volume", val: `${vr.toFixed(2)}x MA20`, notes: volNote },
+        { name: "RSI6 / MACD", val: `RSI6 ${rsi6.toFixed(1)} (đỉnh ${rsi6Max.toFixed(1)}) · RSI14 ${rsi14.toFixed(1)} · Hist ${fSign(macdH,1)} (${macdArrow})`, notes: momNote },
+        { name: "CVD / Delta", val: `Fut ${fSign(delta,1)} · D10 ${fSign(d10,1)} · CVD3 ${fSign(cvd3,1,"%")} · Spot 3n ${Number.isFinite(spot3) ? fSign(spot3,1,"%") : "N/A"}`, notes: cvdNotes },
+        { name: "OI (1n / 3n)", val: Number.isFinite(oiVal) ? `${fSign(oi1,2,"%")} / ${fSign(oi3,2,"%")} · ${fNum(oiVal)} BTC` : "N/A", notes: oiNote },
+        { name: "Footprint", val: "N/A (chế độ web nhẹ)", notes: [["Không khả dụng", "nt"]] },
+        { name: "Funding / Prem / GLS", val: `Fund ${fSign(fundingPct,4,"%")} · PremZ ${fSign(premZ,2)} · GLS ${fSign(glsZ,2)}`, notes: levNote },
+        { name: "Bot SELL / BUY", val: `SELL: ${sellTrig.length ? sellTrig.join(", ") : "0/13"}${sellNear.length ? ` (gần ${sellNear.join(", ")})` : ""}`, notes: botNote },
+      ];
+
+      const nShow = tf === "15m" ? 34 : 36;
+      const chartBars = [];
+      for (let i = Math.max(0, n - nShow); i < n; i++) {
+        chartBars.push([
+          fmtVnShort(bars[i].closeTs, tf === "15m"),
+          Number(bars[i].o.toFixed(1)),
+          Number(bars[i].h.toFixed(1)),
+          Number(bars[i].l.toFixed(1)),
+          Number(bars[i].c.toFixed(1)),
+          Math.round(bars[i].v),
+          Number((upper[i] || bars[i].c).toFixed(1)),
+          Number((mid[i] || bars[i].c).toFixed(1)),
+          Number((lower[i] || bars[i].c).toFixed(1)),
+          Number((rsi6Arr[i] || 50).toFixed(1)),
+        ]);
+      }
+
+      const emp = lookupEmpirical5y(tf, bb, vr);
+      const probs = probsFromEmpirical(emp, bb, macdH, spot3 / 100);
+
+      return {
+        tf, close, livePrice, closeVn: fmtVnShort(bars[t].closeTs, false),
+        ma20, bbu, bbl, ema200, bb, vr, rsi6, rsi14, macdH, atr, atrPct,
+        delta, d10, spot3, spot10, premZ, glsZ, vp, emp, probs,
+        statusText, indicators, chartBars,
+      };
+    }
+
+    function buildViewModel(m15, h1, h4, livePrice) {
+      const m15Up = Math.max(m15.bbu, h1.vp.vah, m15.close + Math.max(m15.atr * 1.1, 150));
+      const m15Dn = Math.min(m15.bbl, h1.ma20, m15.close - Math.max(m15.atr * 1.1, 150));
+      const m15SwLo = Math.min(m15.bbl, m15.close - 120);
+      const m15SwHi = Math.max(m15.bbu, m15.close + 120);
+
+      const h1Up = Math.max(h4.vp.vah, h1.bbu, h1.close + 500);
+      const h1Dn = Math.min(h1.ma20, h1.vp.val, h1.close - 320);
+      const h1SwLo = Math.min(h1.ma20, h1.close - 250);
+      const h1SwHi = Math.max(h1.vp.vah, h1.close + 250);
+
+      const h4Up = Math.max(h4.vp.vah, h4.bbu, h4.close + 700);
+      const h4Dn = Math.min(h4.ma20, h4.vp.val, h4.close - 700);
+      const h4SwLo = Math.min(h4.ma20 + 350, h4.close - 450);
+      const h4SwHi = Math.max(h4.vp.vah - 250, h4.close + 450);
+
+      const sections = [
+        {
+          id: "m15", title: "Phần I — KHUNG M15", close_vn: m15.closeVn, close: m15.close,
+          status_text: m15.statusText, probs: m15.probs, bars: m15.chartBars, indicators: m15.indicators,
+          scenario_subtitle: "",
+          zones: {
+            res: [Math.min(m15.bbu, m15Up) - 30, m15Up + 40, `Kháng cự (${fNum(Math.min(m15.bbu, m15Up))}–${fNum(m15Up)})`],
+            sup: [m15Dn - 40, Math.max(m15.bbl, m15Dn) + 30, `Hỗ trợ (${fNum(m15Dn)}–${fNum(Math.max(m15.bbl, m15Dn))})`],
+            sw: [m15SwLo, m15SwHi], up_target: m15Up, dn_target: m15Dn,
+          },
+          scenarios: {
+            buy: {
+              prob: `${m15.probs.buy}%`, target: `${fNum(m15.bbu)} → ${fNum(m15Up)}`, stat: "",
+              reasons: [
+                `Live hiện tại ${fNum(livePrice,1)} so với MA20 M15 (${fNum(m15.ma20)}).`,
+                `Cần đóng nến vượt dứt khoát ${fNum(m15.ma20)} kèm Volume > 1.0x.`,
+                `Mục tiêu hồi test BB trên (${fNum(m15.bbu)}) / ${fNum(m15Up)}.`,
+              ],
+            },
+            sell: {
+              prob: `${m15.probs.sell}%`, target: `${fNum(m15.bbl)} → ${fNum(m15Dn)}`, stat: "",
+              reasons: [
+                `Đóng cửa ${fNum(m15.close,1)}, %b = ${m15.bb.toFixed(2)} (MA20: ${fNum(m15.ma20)}).`,
+                `Delta 10n = ${fSign(m15.d10,1)} BTC · Volume ${m15.vr.toFixed(2)}x.`,
+                `Nếu mất hỗ trợ gần → trượt test ${fNum(m15.bbl)} → ${fNum(m15Dn)}.`,
+              ],
+            },
+            sideway: {
+              prob: `${m15.probs.sideway}%`, target: `${fNum(m15SwLo)} – ${fNum(m15SwHi)}`, stat: "",
+              reasons: [
+                `ATR% = ${m15.atrPct.toFixed(2)}% (${m15.atrPct < 1.2 ? "biên hẹp" : "biên mở rộng"}).`,
+                `Volume ${m15.vr.toFixed(2)}x MA20, giằng co quanh MA20 M15.`,
+                "Chờ nến đóng phá dứt khoát khỏi biên trước khi theo xu hướng.",
+              ],
+            },
+          },
+        },
+        {
+          id: "h1", title: "Phần II — KHUNG H1", close_vn: h1.closeVn, close: h1.close,
+          status_text: h1.statusText, probs: h1.probs, bars: h1.chartBars, indicators: h1.indicators,
+          scenario_subtitle: h1.emp ? `Thống kê 5 năm · 24h · n = ${fNum(h1.emp.n)} ca` : "",
+          zones: {
+            res: [h1Up - 160, h1Up + 200, `Kháng cự (${fNum(h1Up)})`],
+            sup: [h1Dn - 180, h1Dn + 120, `Hỗ trợ MA20 H1 (${fNum(h1.ma20)})`],
+            sw: [h1SwLo, h1SwHi], up_target: h1Up, dn_target: h1Dn,
+          },
+          scenarios: {
+            buy: {
+              prob: `${h1.probs.buy}%`, target: `${fNum(h1.vp.vah)} → ${fNum(h1Up)}`,
+              stat: h1.emp ? `5Y bứt ≥ +2% (24h): ${h1.emp.p_rally.toFixed(1)}% · Đóng tăng: ${h1.emp.p_close_up.toFixed(1)}%` : "",
+              reasons: [
+                `Giá ${h1.close >= h1.ma20 ? "trên" : "dưới"} MA20 (${fNum(h1.ma20)}) & ${h1.close >= h1.ema200 ? "trên" : "dưới"} EMA200.`,
+                `Cần giữ vững ${fNum(h1.ma20)} và Spot ngừng bán ròng.`,
+                `Đóng H1 vượt ${fNum(h1.vp.vah)} mới mở đường lên ${fNum(h1Up)}.`,
+              ],
+            },
+            sell: {
+              prob: `${h1.probs.sell}%`, target: `Test ${fNum(h1.ma20)} (MA20 H1)`,
+              stat: h1.emp ? `5Y chạm MA20: ${h1.emp.p_touch_ma20.toFixed(1)}% · Trước +2%: ${h1.emp.p_ma20_before_up.toFixed(1)}%` : "",
+              reasons: [
+                `Spot 3n = ${Number.isFinite(h1.spot3) ? fSign(h1.spot3,1,"%") : "N/A"} · Volume ${h1.vr.toFixed(2)}x.`,
+                `RSI6 = ${h1.rsi6.toFixed(1)}, MACD Hist = ${fSign(h1.macdH,1)}.`,
+                `Rủi ro rũ về test MA20 H1 (${fNum(h1.ma20)}), thủng → ${fNum(h1.ema200)}.`,
+              ],
+            },
+            sideway: {
+              prob: `${h1.probs.sideway}%`, target: `${fNum(h1SwLo)} – ${fNum(h1SwHi)}`,
+              stat: h1.emp ? `5Y trung vị 24h: ${fSign(h1.emp.med_ret_pct,2,"%")}` : "",
+              reasons: [
+                `Bollinger %b = ${h1.bb.toFixed(2)}, ATR% = ${h1.atrPct.toFixed(2)}%.`,
+                "Lực mua/bán chưa tạo nến bứt phá dứt khoát.",
+                `Dễ tích lũy đi ngang quanh biên ${fNum(h1SwLo)} – ${fNum(h1SwHi)}.`,
+              ],
+            },
+          },
+        },
+        {
+          id: "h4", title: "Phần III — KHUNG H4", close_vn: h4.closeVn, close: h4.close,
+          status_text: h4.statusText, probs: h4.probs, bars: h4.chartBars, indicators: h4.indicators,
+          scenario_subtitle: h4.emp ? `Thống kê 5 năm · 48h · n = ${fNum(h4.emp.n)} ca` : "",
+          zones: {
+            res: [h4Up - 180, h4Up + 320, `Kháng cự VAH H4 (${fNum(h4.vp.vah)}+)`],
+            sup: [h4.ma20 - 160, h4.ma20 + 420, `Hỗ trợ MA20 H4 (${fNum(h4.ma20)})`],
+            sw: [h4SwLo, h4SwHi], up_target: h4Up, dn_target: h4.ma20 + 180,
+          },
+          scenarios: {
+            buy: {
+              prob: `${h4.probs.buy}%`, target: `${fNum(h4.vp.vah)} – ${fNum(h4Up)}`,
+              stat: h4.emp ? `5Y giật ≥ +2% (48h): ${h4.emp.p_rally.toFixed(1)}% · Trước -2.5%: ${(100 - h4.emp.p_dip_before_rally).toFixed(1)}%` : "",
+              reasons: [
+                `RSI6 = ${h4.rsi6.toFixed(1)}, MACD Hist = ${fSign(h4.macdH,1)}.`,
+                `Spot 3n = ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"} · Giá ${h4.close >= h4.ma20 ? "trên" : "dưới"} MA20 H4.`,
+                `Đề phòng kéo quét lên ${fNum(h4.vp.vah)}+ rồi rút râu tạo điểm đảo chiều.`,
+              ],
+            },
+            sell: {
+              prob: `${h4.probs.sell}%`, target: `${fNum(h4.ma20)} – ${fNum(h4.ma20 + 450)}`,
+              stat: h4.emp ? `5Y đóng 48h giảm: ${h4.emp.p_close_down.toFixed(1)}% · Chỉnh ≥ -2.5%: ${h4.emp.p_dip.toFixed(1)}%` : "",
+              reasons: [
+                `PremZ = ${fSign(h4.premZ,2)}, Fut Delta = ${fSign(h4.delta,1)} BTC.`,
+                `Volume = ${h4.vr.toFixed(2)}x MA20 · %b = ${h4.bb.toFixed(2)}.`,
+                `Áp lực rũ đòn bẩy có thể kéo về retest MA20 H4 (${fNum(h4.ma20)}).`,
+              ],
+            },
+            sideway: {
+              prob: `${h4.probs.sideway}%`, target: `${fNum(h4SwLo)} – ${fNum(h4SwHi)}`,
+              stat: h4.emp ? `5Y trung vị 48h: ${fSign(h4.emp.med_ret_pct,2,"%")}` : "",
+              reasons: [
+                `Giằng co giữa Spot 3n (${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}) và BB (%b = ${h4.bb.toFixed(2)}).`,
+                "Chưa có nến đóng H4 phá vỡ dứt khoát vùng cung/cầu lớn.",
+                "Dao động biên rộng chờ xác nhận dòng tiền mới.",
+              ],
+            },
+          },
+        },
+      ];
+
+      const bearC = (m15.bb < 0.5 ? 1 : 0) + (h1.macdH < 0 || (Number.isFinite(h1.spot3) && h1.spot3 < -2) ? 1 : 0) + (h4.bb < 0.5 || h4.delta < 0 ? 1 : 0);
+      const bullC = (m15.bb >= 0.5 ? 1 : 0) + (h1.bb >= 0.5 && (!Number.isFinite(h1.spot3) || h1.spot3 >= 0) ? 1 : 0) + (h4.bb >= 0.5 && (!Number.isFinite(h4.spot3) || h4.spot3 >= 0) ? 1 : 0);
+      const consTitle = (bearC >= 2 && bullC < 2) ? `${bearC}/3 nghiêng chỉnh ngắn hạn`
+        : ((bullC >= 2 && bearC < 2) ? `${bullC}/3 nghiêng hồi/tăng` : "Giằng co đa khung — chưa đồng thuận 3/3");
+
+      const h1Note = h1.emp ? ` (xác suất 5 năm H1 chạm MA20 trước +2% là ${h1.emp.p_ma20_before_up.toFixed(1)}%)` : "";
+      const h4Note = h4.emp ? ` (xác suất 5 năm giật ≥ +2% trong 48h là ${h4.emp.p_rally.toFixed(1)}%)` : "";
+
+      return {
+        generated_vn: fmtVnNow(),
+        m15_h1_close_vn: m15.closeVn,
+        h4_close_vn: h4.closeVn,
+        live_price: livePrice,
+        sections,
+        summary: {
+          rows: [
+            { tf: "M15", struct: `${m15.close < m15.ma20 ? "🔴 Dưới" : "🟢 Trên"} MA20 (${fNum(m15.ma20)}), %b ${m15.bb.toFixed(2)}`, flow: `Vol ${m15.vr.toFixed(2)}x, RSI6 ${m15.rsi6.toFixed(1)}, D10 ${fSign(m15.d10,0)}`, levels: `Đỡ ${fNum(m15.bbl)} / ${fNum(h1.ma20)} · Cản ${fNum(m15.ma20)} / ${fNum(h1.vp.vah)}` },
+            { tf: "H1", struct: `${h1.close >= h1.ma20 ? "🟡 Trên" : "🔴 Dưới"} MA20 (${fNum(h1.ma20)}), %b ${h1.bb.toFixed(2)}`, flow: `Vol ${h1.vr.toFixed(2)}x, RSI6 ${h1.rsi6.toFixed(1)}, Spot 3n ${Number.isFinite(h1.spot3) ? fSign(h1.spot3,1,"%") : "N/A"}`, levels: `Giữ ${fNum(h1.ma20)} · Thủng → ${fNum(h1.ema200)} · Cản ${fNum(h1.vp.vah)}` },
+            { tf: "H4", struct: `${h4.bb >= 0.85 ? "🟡 Căng đỉnh" : (h4.close >= h4.ma20 ? "🟢 Trên" : "🔴 Dưới")} MA20 (${fNum(h4.ma20)}), %b ${h4.bb.toFixed(2)}`, flow: `PremZ ${fSign(h4.premZ,2)}, Fut ${fSign(h4.delta,0)}, Spot 3n ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}`, levels: `Cản ${fNum(h4.vp.vah)}+ · Đỡ ${fNum(h4.ma20)} – ${fNum(h4.ma20 + 450)}` },
+          ],
+          consensus_title: consTitle,
+          consensus_bullets: [
+            `M15 + H1: Vol H1 ${h1.vr.toFixed(2)}x, Spot H1 3n ${Number.isFinite(h1.spot3) ? fSign(h1.spot3,1,"%") : "N/A"}, RSI6 H1 ${h1.rsi6.toFixed(1)}, MACD Hist ${fSign(h1.macdH,1)}.`,
+            `H4: ${h4.bb >= 0.5 ? "Giữ nâng đỡ trên" : "Nằm dưới"} BB giữa (%b = ${h4.bb.toFixed(2)}), Spot H4 3n ${Number.isFinite(h4.spot3) ? fSign(h4.spot3,1,"%") : "N/A"}, PremZ ${fSign(h4.premZ,2)}.`,
+          ],
+          direction_bullets: [
+            `Ngắn hạn (M15–H1): Quan sát phản ứng tại ${fNum(h1.ma20)} (MA20 H1) → sâu hơn ${fNum(h4.ma20)} – ${fNum(h4.ma20 + 450)} (MA20 H4)${h1Note}.`,
+            `H4: Đề phòng nhịp giật râu quét thanh khoản lên ${fNum(h4.vp.vah)} (VAH H4)${h4Note} khi PremZ = ${fSign(h4.premZ,2)}.`,
+          ],
+        },
+      };
+    }
+
+    function fmtNotes(notes) {
+      return (notes || []).map(p => {
+        const cls = p[1] === "up" ? "t-up" : (p[1] === "dn" ? "t-dn" : "t-nt");
+        return `<span class="${cls}">${esc(p[0])}</span>`;
+      }).join(" · ");
+    }
+
+    function renderAll() {
+      if (!DATA) return;
+      document.getElementById("top-meta").innerHTML =
+        `<strong>BTCUSDT</strong> · Nến đóng: M15/H1 <code>${esc(DATA.m15_h1_close_vn)}</code> · H4 <code>${esc(DATA.h4_close_vn)}</code> · Live: <span class="live-pill">${fNum(DATA.live_price, 1)} USDT</span>`;
+
+      const secHtml = DATA.sections.map(sec => {
+        const rows = sec.indicators.map(r => `
+          <tr>
+            <td><strong>${esc(r.name)}</strong></td>
+            <td class="mono">${esc(r.val)}</td>
+            <td>${fmtNotes(r.notes)}</td>
+          </tr>`).join("");
+
+        const sc = sec.scenarios;
+        const card = (cls, title, o) => `
+          <div class="sc-card ${cls}">
+            <div class="sc-top">
+              <span class="sc-name">${title}</span>
+              <span class="sc-prob">${esc(o.prob)}</span>
+            </div>
+            <div class="sc-target">Vùng: ${esc(o.target)}</div>
+            ${o.stat ? `<div class="sc-stat">${esc(o.stat)}</div>` : ""}
+            <ul class="sc-ul">${o.reasons.map(x => `<li>• ${esc(x)}</li>`).join("")}</ul>
+          </div>`;
+
+        return `
+          <section class="sec" data-sec="${sec.id}">
+            <div class="sec-head">
+              <h2 class="sec-title">${esc(sec.title)} <span class="sec-sub">(Đóng ${esc(sec.close_vn)} VN)</span></h2>
+            </div>
+            <div class="chart-box">
+              <div class="cv-tip" id="tip-${sec.id}"></div>
+              <canvas class="tf-cv" id="cv-${sec.id}"></canvas>
+            </div>
+            <div class="status-bar"><strong>Trạng thái:</strong> ${esc(sec.status_text)}</div>
+
+            <h3>1. Chỉ báo chính <span class="sec-sub">(chữ xanh = tăng · chữ đỏ = giảm)</span></h3>
+            <div class="tbl-wrap">
+              <table>
+                <thead><tr><th style="width:24%">Chỉ báo</th><th style="width:40%">Thông số</th><th style="width:36%">Đọc nhanh</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+
+            <h3>2. So sánh 3 kịch bản (BUY · SELL · SIDEWAY) ${sec.scenario_subtitle ? `<span class="sec-sub">(${esc(sec.scenario_subtitle)})</span>` : ""}</h3>
+            <div class="sc-grid">
+              ${card("buy", "🟢 BUY (Tăng)", sc.buy)}
+              ${card("sell", "🔴 SELL (Giảm)", sc.sell)}
+              ${card("sw", "🟡 SIDEWAY (Đi ngang)", sc.sideway)}
+            </div>
+          </section>`;
+      }).join("");
+
+      const sum = DATA.summary;
+      const sumRows = sum.rows.map(r => `
+        <tr>
+          <td><strong>${esc(r.tf)}</strong></td>
+          <td>${esc(r.struct)}</td>
+          <td>${esc(r.flow)}</td>
+          <td class="mono">${esc(r.levels)}</td>
+        </tr>`).join("");
+
+      const sumHtml = `
+        <section class="sec" data-sec="sum">
+          <div class="sec-head">
+            <h2 class="sec-title">Phần IV — TỔNG HỢP ĐỒNG BỘ 3 KHUNG <span class="sec-sub">(M15 + H1 + H4)</span></h2>
+          </div>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th style="width:10%">Khung</th><th style="width:30%">Cấu trúc giá</th><th style="width:32%">Dòng tiền &amp; Động lượng</th><th style="width:28%">Mốc quyết định</th></tr></thead>
+              <tbody>${sumRows}</tbody>
+            </table>
+          </div>
+          <div class="sum-box">
+            <h3 style="margin-top:0">Chốt toàn cảnh</h3>
+            <div><strong>1. Mức đồng thuận (${esc(sum.consensus_title)}):</strong></div>
+            <ul>${sum.consensus_bullets.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+            <div><strong>2. Hướng xác suất cao hơn trước mắt:</strong></div>
+            <ul style="margin-bottom:0">${sum.direction_bullets.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+          </div>
+          <div class="note-box">
+            <strong>Quy tắc thực thi:</strong> Chỉ vào lệnh ở nến kế tiếp sau khi nến tín hiệu đóng cửa; giữ cố định ATR tại thời điểm phát tín hiệu. Dữ liệu thật Binance · Cập nhật lúc ${esc(DATA.generated_vn)}.
+          </div>
+        </section>`;
+
+      document.getElementById("app-root").innerHTML = secHtml + sumHtml;
+      applyFilter();
+      drawAllCharts();
+    }
+
+    function applyFilter() {
+      document.querySelectorAll("[data-sec]").forEach(el => {
+        el.style.display = (ACTIVE_FILTER === "all" || el.dataset.sec === ACTIVE_FILTER) ? "" : "none";
+      });
+    }
+
+    function drawOneChart(sec) {
+      const cv = document.getElementById("cv-" + sec.id);
+      if (!cv || cv.offsetParent === null) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      const W = cv.clientWidth || 360;
+      const H = cv.clientHeight || 390;
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      const ctx = cv.getContext("2d");
+      ctx.scale(dpr, dpr);
+
+      const bars = sec.bars || [];
+      const n = bars.length;
+      if (!n) return;
+      const z = sec.zones;
+
+      ctx.fillStyle = "#070d18";
+      ctx.fillRect(0, 0, W, H);
+
+      const compact = W < 480;
+      const padL = 8, padR = compact ? 52 : 64, padT = 14, padB = 20;
+      const plotW = W - padL - padR;
+      const availH = H - padT - padB;
+      const pTop = padT, pH = availH * 0.78;
+      const vTop = pTop + pH + 5, vH = availH * 0.095;
+      const rTop = vTop + vH + 5, rH = availH * 0.095;
+
+      const foreCols = compact ? 9 : 11;
+      const colW = plotW / (n + foreCols);
+      const xOf = i => padL + (i + 0.5) * colW;
+      const divX = padL + n * colW + 2;
+
+      ctx.fillStyle = "#0f1a2f";
+      ctx.fillRect(divX, pTop, padL + plotW - divX, availH);
+
+      let yMin = Infinity, yMax = -Infinity;
+      for (const b of bars) {
+        if (b[3] < yMin) yMin = b[3];
+        if (b[2] > yMax) yMax = b[2];
+      }
+      yMin = Math.min(yMin, z.sup[0], z.dn_target);
+      yMax = Math.max(yMax, z.res[1], z.up_target);
+      const yPad = Math.max((yMax - yMin) * 0.10, 40);
+      yMin -= yPad; yMax += yPad;
+      const yOf = p => pTop + (yMax - p) / (yMax - yMin) * pH;
+
+      ctx.font = (compact ? "9.5px" : "10.5px") + " ui-monospace, monospace";
+      ctx.strokeStyle = "#17253d"; ctx.lineWidth = 1;
+      for (let k = 0; k <= 5; k++) {
+        const val = yMin + (yMax - yMin) * (k / 5);
+        const yy = yOf(val);
+        ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(padL + plotW, yy); ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.textAlign = "left";
+        ctx.fillText(Math.round(val).toLocaleString("en-US"), padL + plotW + 5, yy + 3.5);
+      }
+
+      const yR1 = yOf(z.res[1]), yR0 = yOf(z.res[0]);
+      ctx.fillStyle = "rgba(239,68,68,0.16)";
+      ctx.fillRect(padL, yR1, plotW, Math.max(yR0 - yR1, 4));
+      ctx.strokeStyle = "rgba(239,68,68,0.55)"; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, yR1); ctx.lineTo(padL + plotW, yR1); ctx.stroke();
+
+      const yS1 = yOf(z.sup[1]), yS0 = yOf(z.sup[0]);
+      ctx.fillStyle = "rgba(34,197,94,0.16)";
+      ctx.fillRect(padL, yS1, plotW, Math.max(yS0 - yS1, 4));
+      ctx.strokeStyle = "rgba(34,197,94,0.55)";
+      ctx.beginPath(); ctx.moveTo(padL, yS0); ctx.lineTo(padL + plotW, yS0); ctx.stroke();
+
+      const ySw1 = yOf(z.sw[1]), ySw0 = yOf(z.sw[0]);
+      ctx.fillStyle = "rgba(245,158,11,0.10)";
+      ctx.fillRect(divX + 2, ySw1, padL + plotW - divX - 4, Math.max(ySw0 - ySw1, 6));
+      ctx.setLineDash([]);
+
+      ctx.font = "bold " + (compact ? "9.5px" : "10.5px") + " sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#fca5a5"; ctx.fillText(z.res[2], padL + 4, Math.max(pTop + 11, yR1 - 3));
+      ctx.fillStyle = "#86efac"; ctx.fillText(z.sup[2], padL + 4, Math.min(pTop + pH - 4, yS0 + 11));
+
+      ctx.strokeStyle = "rgba(56,189,248,0.55)"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); bars.forEach((b, i) => i ? ctx.lineTo(xOf(i), yOf(b[6])) : ctx.moveTo(xOf(i), yOf(b[6]))); ctx.stroke();
+      ctx.beginPath(); bars.forEach((b, i) => i ? ctx.lineTo(xOf(i), yOf(b[8])) : ctx.moveTo(xOf(i), yOf(b[8]))); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); bars.forEach((b, i) => i ? ctx.lineTo(xOf(i), yOf(b[7])) : ctx.moveTo(xOf(i), yOf(b[7]))); ctx.stroke();
+
+      const cw = Math.max(2.6, colW * 0.68);
+      bars.forEach((b, i) => {
+        const xx = xOf(i);
+        const col = b[4] >= b[1] ? "#22c55e" : "#ef4444";
+        ctx.strokeStyle = col; ctx.lineWidth = 1.25;
+        ctx.beginPath(); ctx.moveTo(xx, yOf(b[2])); ctx.lineTo(xx, yOf(b[3])); ctx.stroke();
+        const yO = yOf(b[1]), yC = yOf(b[4]);
+        ctx.fillStyle = col;
+        ctx.fillRect(xx - cw / 2, Math.min(yO, yC), cw, Math.max(Math.abs(yC - yO), 1.8));
+      });
+
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(divX, pTop); ctx.lineTo(divX, pTop + availH); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const x0 = xOf(n - 1), y0 = yOf(sec.close);
+      const xEnd = padL + plotW - 6;
+      const xMid = divX + (xEnd - divX) * 0.52;
+      const yUp = yOf(z.up_target), yDn = yOf(z.dn_target), ySw = yOf((z.sw[0] + z.sw[1]) / 2);
+
+      function drawPath(pts, col, txt, dy) {
+        ctx.strokeStyle = col; ctx.lineWidth = 2.0; ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        pts.forEach((pt, idx) => idx ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]));
+        ctx.stroke(); ctx.setLineDash([]);
+        const last = pts[pts.length - 1];
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(last[0], last[1], 3.3, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "bold " + (compact ? "9.5px" : "10.5px") + " sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(txt, last[0] - 2, last[1] + dy);
+      }
+
+      drawPath([[x0, y0], [xMid, (y0 + yUp) / 2], [xEnd, yUp]], "#22c55e", `BUY ${sec.probs.buy}%`, -6);
+      drawPath([[x0, y0], [xMid, (y0 + yDn) / 2], [xEnd, yDn]], "#ef4444", `SELL ${sec.probs.sell}%`, 12);
+      drawPath([[x0, y0], [divX + (xEnd - divX) * 0.35, ySw - 5], [divX + (xEnd - divX) * 0.7, ySw + 5], [xEnd, ySw]], "#f59e0b", `SW ${sec.probs.sideway}%`, -5);
+
+      ctx.fillStyle = "#fff"; ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(x0, y0, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+      ctx.strokeStyle = "#1e293b"; ctx.beginPath(); ctx.moveTo(padL, vTop); ctx.lineTo(padL + plotW, vTop); ctx.stroke();
+      const maxV = Math.max(...bars.map(b => b[5]), 1);
+      bars.forEach((b, i) => {
+        const vh = (b[5] / maxV) * (vH - 3);
+        ctx.fillStyle = b[4] >= b[1] ? "rgba(34,197,94,0.75)" : "rgba(239,68,68,0.75)";
+        ctx.fillRect(xOf(i) - cw / 2, vTop + vH - vh, cw, vh);
+      });
+      ctx.fillStyle = "#94a3b8"; ctx.font = "9px sans-serif"; ctx.textAlign = "left";
+      ctx.fillText("VOL", padL + 3, vTop + 10);
+
+      ctx.strokeStyle = "#1e293b"; ctx.beginPath(); ctx.moveTo(padL, rTop); ctx.lineTo(padL + plotW, rTop); ctx.stroke();
+      const yR = v => rTop + (100 - v) / 100 * rH;
+      ctx.strokeStyle = "rgba(239,68,68,0.35)"; ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.moveTo(padL, yR(70)); ctx.lineTo(padL + plotW, yR(70)); ctx.stroke();
+      ctx.strokeStyle = "rgba(34,197,94,0.35)";
+      ctx.beginPath(); ctx.moveTo(padL, yR(30)); ctx.lineTo(padL + plotW, yR(30)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "#f472b6"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); bars.forEach((b, i) => i ? ctx.lineTo(xOf(i), yR(b[9])) : ctx.moveTo(xOf(i), yR(b[9]))); ctx.stroke();
+      ctx.fillStyle = "#94a3b8"; ctx.fillText(`RSI6: ${bars[n - 1][9]}`, padL + 3, rTop + 10);
+
+      ctx.fillStyle = "#94a3b8"; ctx.font = "9.5px ui-monospace, monospace"; ctx.textAlign = "center";
+      const step = Math.max(1, Math.floor(n / (compact ? 4 : 6)));
+      for (let i = 0; i < n; i += step) {
+        if (n - 1 - i >= 4) ctx.fillText(bars[i][0], xOf(i), H - 5);
+      }
+      ctx.fillText(bars[n - 1][0], xOf(n - 1), H - 5);
+
+      const tip = document.getElementById("tip-" + sec.id);
+      const onPtr = (clientX) => {
+        const rect = cv.getBoundingClientRect();
+        const rx = clientX - rect.left - padL;
+        const idx = Math.floor(rx / colW);
+        if (idx >= 0 && idx < n) {
+          const b = bars[idx];
+          tip.style.display = "block";
+          tip.textContent = `${b[0]} | O:${b[1]} H:${b[2]} L:${b[3]} C:${b[4]} | RSI6:${b[9]}`;
+        } else {
+          tip.style.display = "none";
+        }
+      };
+      cv.onmousemove = e => onPtr(e.clientX);
+      cv.onmouseleave = () => { tip.style.display = "none"; };
+      cv.ontouchmove = e => { if (e.touches && e.touches[0]) onPtr(e.touches[0].clientX); };
+      cv.ontouchend = () => { setTimeout(() => { tip.style.display = "none"; }, 1800); };
+    }
+
+    function drawAllCharts() {
+      if (!DATA || !DATA.sections) return;
+      DATA.sections.forEach(drawOneChart);
+    }
+
+    async function loadLive() {
+      const btn = document.getElementById("btn-refresh");
+      const err = document.getElementById("err-banner");
+      btn.classList.add("loading");
+      btn.textContent = "⏳ Đang tải...";
+      err.style.display = "none";
+      try {
+        if (!EMP_STATS) {
+          EMP_STATS = await fetch("./empirical_5y_stats.json").then(r => r.ok ? r.json() : null).catch(() => null);
+        }
+        const [ticker, premIdx, b15, b1, b4] = await Promise.all([
+          fetchJson(`${FAPI}/fapi/v1/ticker/price?symbol=BTCUSDT`),
+          fetchJson(`${FAPI}/fapi/v1/premiumIndex?symbol=BTCUSDT`).catch(() => ({ lastFundingRate: 0 })),
+          fetchTfBundle("15m"),
+          fetchTfBundle("1h"),
+          fetchTfBundle("4h"),
+        ]);
+        const livePrice = Number(ticker.price);
+        const fundingPct = Number(premIdx.lastFundingRate || 0) * 100;
+        const m15 = analyzeTf(b15, livePrice, fundingPct);
+        const h1 = analyzeTf(b1, livePrice, fundingPct);
+        const h4 = analyzeTf(b4, livePrice, fundingPct);
+        DATA = buildViewModel(m15, h1, h4, livePrice);
+        renderAll();
+      } catch (e) {
+        err.style.display = "block";
+        err.textContent = "Không kết nối được Binance (" + e.message + "). Vui lòng kiểm tra mạng hoặc thử bấm Làm mới.";
+      } finally {
+        btn.classList.remove("loading");
+        btn.textContent = "🔄 Làm mới";
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        ACTIVE_FILTER = btn.dataset.f;
+        applyFilter();
+        setTimeout(drawAllCharts, 20);
+      });
+    });
+
+    window.addEventListener("resize", drawAllCharts);
+    loadLive();
+  </script>
+</body>
+</html>
