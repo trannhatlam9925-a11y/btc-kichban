@@ -20,11 +20,11 @@
   const SELL_CFG = {
     thresholds: {
       bb_period: 20, bb_std: 2.0, atr_period: 14,
-      rsi_overbought: 70.0, rsi_turn: 5.0, rsi_div: 5.0,
+      rsi_overbought: 70.0, rsi_turn: 5.0, rsi_div: 3.0,
       bb_near_high: 0.85, bb_detach: 0.10,
       volume_high: 1.5, volume_low: 0.8,
-      cvd_flat: 0.05, oi_drop: 0.01,
-      sideways_atr: 1.5, peak_atr: 0.5,
+      cvd_flat: 0.05, oi_drop: 0.005,
+      sideways_atr: 2.0, peak_atr: 0.5,
       atr_pct_min: 0.012,
       sell05_prem_z50_min: 1.0,
       sell09_global_ls_z50_min: 1.5,
@@ -43,7 +43,7 @@
     },
     auto_alert_policy: {
       '4h': { allow_trigger_sell: true, trigger_whitelist: ['Q-Core', 'SELL05', 'SELL06', 'SELL07', 'SELL08', 'SELL02'], allow_early_watch: true, trigger_downgrade_to_watch: false },
-      '1h': { allow_trigger_sell: true, trigger_whitelist: ['SELL05', 'SELL06', 'SELL07'], allow_early_watch: true, trigger_downgrade_to_watch: true },
+      '1h': { allow_trigger_sell: true, trigger_whitelist: ['SELL06', 'Q-Core'], allow_early_watch: true, trigger_downgrade_to_watch: true },
       '15m': { allow_trigger_sell: false, trigger_whitelist: [], allow_early_watch: true, trigger_downgrade_to_watch: true },
     },
     funding_deep_neg: -0.03,
