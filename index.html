@@ -166,16 +166,19 @@
         <button class="tab" data-f="h1">H1</button>
         <button class="tab" data-f="h4">H4</button>
         <button class="tab" data-f="sum">Tổng hợp</button>
+        <button class="tab" data-f="ft">Thống kê dự báo</button>
       </div>
     </div>
 
     <div class="err-banner" id="err-banner"></div>
     <div id="app-root"><div class="loader">⏳ Đang kết nối Binance Futures + Spot + 1m VP + OI + Funding + Mô hình V3.1...</div></div>
+    <section class="sec" data-sec="ft" id="ft-stats-sec"></section>
   </div>
 
   <script src="./signal_evaluator_v3.js?v=3.1.0"></script>
   <script src="./brain_engine_v31.js?v=3.1.0"></script>
   <script src="./simulator_v31.js?v=3.1.0"></script>
+  <script src="./forward_test_panel.js?v=1.0.0"></script>
   <script>
     const APP_VERSION = "v3.1.0";
     const APP_BUILD_VN = "24/12/2026 15:45 GMT+7";
@@ -912,6 +915,7 @@
     }, 5000);
 
     window.addEventListener("resize", drawAllCharts);
+    if (window.BtcForwardTestPanel) BtcForwardTestPanel.init();
     loadLive().then(() => startRealTimeStream());
   </script>
 </body>
